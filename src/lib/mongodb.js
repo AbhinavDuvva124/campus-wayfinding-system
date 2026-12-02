@@ -5,7 +5,9 @@ let cached = global._mongoose || (global._mongoose = { conn: null, promise: null
 export default async function connectDB() {
   const uri = process.env.MONGODB_URI?.trim();
   if (!uri) {
-    const error = new Error("Database is not configured. Set MONGODB_URI in .env.local.");
+    const error = new Error(
+      "Database is not configured. Set MONGODB_URI in .env.local for local development or in the deployment environment settings."
+    );
     error.code = "MONGO_CONFIG";
     throw error;
   }

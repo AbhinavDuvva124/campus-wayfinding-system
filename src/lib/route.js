@@ -11,7 +11,12 @@ export async function planRoute(fromQ, toQ, accessibleOnly = false, mode = "demo
   const to = await findLocation(toQ, mode);
   if (!from || !to) return { error: "Location not found", status: 404 };
 
-  const locs = await Location.find({ isActive: { $ne: false } }).lean();
+  // Keep the routing graph inside the same visibility boundary as the search
+  // results. Otherwise a verified route could pass through demo-only nodes.
+  const locationFilter = mode === "verified"
+    ? { isActive: { $ne: false }, verificationStatus: "verified", isSample: { $ne: true } }
+    : { isActive: { $ne: false }, $or: [{ verificationStatus: "verified" }, { isSample: true }] };
+  const locs = await Location.find(locationFilter).lean();
   const byId = new Map(locs.map((l) => [String(l._id), l]));
   const nodeOf = (l) => (l.parent ? String(l.parent) : String(l._id));
   const s = nodeOf(from);
@@ -27,6 +32,9 @@ export async function planRoute(fromQ, toQ, accessibleOnly = false, mode = "demo
     adj.get(a).push({ from: a, to: b, dist, instruction, geometry, isSample });
   };
   for (const e of edges) {
+    // Ignore stale edges whose endpoint has since been archived or moved out
+    // of the selected data mode.
+    if (!byId.has(String(e.from)) || !byId.has(String(e.to))) continue;
     add(String(e.from), String(e.to), e.distance, e.instruction, e.geometry, e.isSample);
     add(String(e.to), String(e.from), e.distance, null, e.geometry?.slice().reverse(), e.isSample);
   }
@@ -91,7 +99,7 @@ export async function planRoute(fromQ, toQ, accessibleOnly = false, mode = "demo
     to: { id: to._id, name: to.name, code: to.code, floor: to.floor ?? null },
     accessibleOnly,
     isSample: path.some((id) => byId.get(id)?.isSample) || routeEdges.some((edge) => edge.isSample),
-    routeLabel: "Demo Route — Not Verified for Real Navigation",
+    routeLabel: mode === "verified" ? "Verified Route" : "Demo Route — Not Verified for Real Navigation",
     geometry,
     totalDistance: total,
     estimatedMinutes: Math.max(1, Math.ceil(total / WALK_M_PER_MIN)),

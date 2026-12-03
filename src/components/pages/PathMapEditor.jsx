@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { STREET_MAP_STYLE } from "@/lib/map-style";
 
-const style = { version: 8, sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenStreetMap contributors" } }, layers: [{ id: "osm", type: "raster", source: "osm" }] };
 const emptyGeoJson = { type: "FeatureCollection", features: [] };
 
 export default function PathMapEditor({ locations, from, to, geometry, onChange }) {
@@ -28,7 +28,7 @@ export default function PathMapEditor({ locations, from, to, geometry, onChange 
       const ml = mod.default || mod;
       library.current = ml;
       ml.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
-      map = new ml.Map({ container: container.current, style, center: [75.705, 31.255], zoom: 15 });
+      map = new ml.Map({ container: container.current, style: STREET_MAP_STYLE, center: [75.705, 31.255], zoom: 15 });
       map.addControl(new ml.NavigationControl(), "bottom-right");
       map.on("click", (event) => {
         const next = [...clickPoints.current, [Number(event.lngLat.lng.toFixed(6)), Number(event.lngLat.lat.toFixed(6))]];

@@ -2,20 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { STREET_MAP_SOURCE } from "@/lib/map-style";
 
 const STYLE = {
   version: 8,
   sources: {
-    osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenStreetMap contributors" },
+    streets: STREET_MAP_SOURCE,
     sat: {
       type: "raster",
       tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
       tileSize: 256,
-      attribution: "Imagery © Esri",
+      attribution: "Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
     },
   },
   layers: [
-    { id: "osm", type: "raster", source: "osm" },
+    { id: "streets", type: "raster", source: "streets" },
     { id: "sat", type: "raster", source: "sat", layout: { visibility: "none" } },
   ],
 };
@@ -57,7 +58,7 @@ export default function MapPicker({ locations, point, onPick }) {
   useEffect(() => {
     if (!ready) return;
     mapRef.current.setLayoutProperty("sat", "visibility", sat ? "visible" : "none");
-    mapRef.current.setLayoutProperty("osm", "visibility", sat ? "none" : "visible");
+    mapRef.current.setLayoutProperty("streets", "visibility", sat ? "none" : "visible");
   }, [sat, ready]);
 
   useEffect(() => {

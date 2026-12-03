@@ -36,10 +36,4 @@ Routes are calculated from `locations` and `edges`; there is no separate route c
 
 ## DNS troubleshooting
 
-The application and import scripts use the operating system's DNS resolver; they do not force public DNS servers. For an Atlas URI using `mongodb+srv://`, check the hostname from PowerShell:
-
-```powershell
-Resolve-DnsName -Type SRV _mongodb._tcp.YOUR_CLUSTER.mongodb.net
-```
-
-If this times out, confirm the Atlas cluster is active and the hostname is copied exactly. Then try another network or ask the network administrator whether DNS SRV/TXT lookups and outbound MongoDB TLS connections are permitted. Atlas access-list and database-user problems occur after DNS resolution and produce different errors.
+The application and import scripts use the operating system's DNS resolver; they do not force public DNS servers. For an Atlas URI using `mongodb+srv://YOUR_CLUSTER.mongodb.net/TXT lookups and outbound MongoDB TLS connections are permitted. Atlas access-list and database-user problems occur after DNS resolution and produce different errors.

@@ -8,6 +8,7 @@ import SiteShell from "@/components/layout/SiteShell";
 import MapSidebar from "./MapSidebar";
 import LocationDetails from "./LocationDetails";
 import { api } from "@/lib/client";
+import { STREET_MAP_STYLE } from "@/lib/map-style";
 
 const CENTER = [75.705, 31.255];
 function editDistance(a, b) {
@@ -18,19 +19,6 @@ function editDistance(a, b) {
   }
   return row[b.length];
 }
-const STYLE = {
-  version: 8,
-  sources: {
-    osm: {
-      type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-      tileSize: 256,
-      attribution: "© OpenStreetMap contributors",
-    },
-  },
-  layers: [{ id: "osm", type: "raster", source: "osm" }],
-};
-
 export default function CampusMap() {
   const [requestedQuery, setRequestedQuery] = useState("");
   const [locations, setLocations] = useState([]);
@@ -100,7 +88,7 @@ export default function CampusMap() {
       if (cancelled || !el.current) return;
       maplibre.current = m.default || m;
       maplibre.current.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
-      map = new maplibre.current.Map({ container: el.current, style: STYLE, center: CENTER, zoom: 15 });
+      map = new maplibre.current.Map({ container: el.current, style: STREET_MAP_STYLE, center: CENTER, zoom: 15 });
       map.addControl(new maplibre.current.NavigationControl(), "bottom-right");
       map.on("load", () => setMapReady(true));
       mapRef.current = map;

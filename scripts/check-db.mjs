@@ -16,7 +16,12 @@ if (!/^mongodb(?:\+srv)?:\/\//i.test(uri)) {
 const isSrv = /^mongodb\+srv:\/\//i.test(uri);
 let host;
 try {
-  host = new URL(uri).hostname;
+  if (isSrv) {
+    host = new URL(uri).hostname;
+  } else {
+    const authority = uri.replace(/^mongodb:\/\//i, "").split(/[/?#]/, 1)[0];
+    host = authority.slice(authority.lastIndexOf("@") + 1);
+  }
   if (!host) throw new Error("Host is missing.");
 } catch {
   console.error("MONGODB_URI is malformed. Re-copy the connection string from your own Atlas cluster.");
@@ -29,8 +34,12 @@ try {
     console.log(`DNS SRV lookup succeeded (${records.length} record${records.length === 1 ? "" : "s"}).`);
     await dns.resolveTxt(host);
   } else {
-    await dns.lookup(host);
-    console.log("DNS host lookup succeeded.");
+    // MongoDB's standard connection format can contain a comma-separated
+    // Atlas seed list. Check each hostname rather than passing the full list
+    // to the OS resolver as if it were one host.
+    const hosts = host.split(",").map((entry) => entry.replace(/^\[|\]$/g, "").split(":")[0]);
+    await Promise.all(hosts.map((entry) => dns.lookup(entry)));
+    console.log(`DNS host lookup succeeded (${hosts.length} host${hosts.length === 1 ? "" : "s"}).`);
   }
 } catch (error) {
   console.error(`DNS lookup failed (${error.code || error.name}). Check the cluster hostname, local DNS/network, and that the Atlas cluster is active.`);

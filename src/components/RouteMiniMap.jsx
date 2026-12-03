@@ -2,8 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
-
-const style = { version: 8, sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenStreetMap contributors" } }, layers: [{ id: "osm", type: "raster", source: "osm" }] };
+import { STREET_MAP_STYLE } from "@/lib/map-style";
 
 export default function RouteMiniMap({ route }) {
   const el = useRef(null);
@@ -14,7 +13,8 @@ export default function RouteMiniMap({ route }) {
     import("maplibre-gl").then((mod) => {
       if (cancelled || !el.current) return;
       const ml = mod.default || mod;
-      map = new ml.Map({ container: el.current, style, center: route.geometry[0], zoom: 15 });
+      ml.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+      map = new ml.Map({ container: el.current, style: STREET_MAP_STYLE, center: route.geometry[0], zoom: 15 });
       map.addControl(new ml.NavigationControl(), "top-right");
       map.on("load", () => {
         map.addSource("walk-route", { type: "geojson", data: { type: "Feature", geometry: { type: "LineString", coordinates: route.geometry }, properties: {} } });

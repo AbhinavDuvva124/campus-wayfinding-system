@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 
 const base = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
@@ -79,8 +80,13 @@ try {
   assert.equal(locations.body.data.filter((l) => l.type === "room").length, 3);
   const verified = await json("/api/locations?mode=verified&limit=200");
   assert.equal(verified.body.data.length, 0, "No locations are presently verified.");
+  const invalidMode = await json("/api/locations?mode=unexpected");
+  assert.equal(invalidMode.status, 400, "Unknown visibility modes must not expose unverified locations.");
   const numeric = await json("/api/locations?q=34&limit=200");
   assert(numeric.body.data.some((l) => l.name === "Block 34"));
+  const hyphenated = await json("/api/locations?q=Block-34&limit=200");
+  assert(hyphenated.body.data.some((l) => l.name === "Block 34"));
+  assert.equal((await json("/api/locations?mode=all")).status, 401);
   const external = await json("/api/locations?q=Law%20Gate&limit=200");
   assert(!external.body.data.some((l) => /law gate/i.test(l.name)));
   const block34 = locations.body.data.find((l) => l.name === "Block 34");
@@ -97,6 +103,16 @@ try {
   const blockRoute = await json("/api/routes?from=Block%201&to=Block%2038&mode=demo");
   assert.equal(blockRoute.status, 200);
   assert(blockRoute.body.data.totalDistance > 0);
+  const reverseBlockRoute = await json("/api/routes?from=Block%2034&to=Block%201&mode=demo");
+  assert.equal(reverseBlockRoute.status, 200);
+  assert(reverseBlockRoute.body.data.totalDistance > 0);
+  const samePointRoute = await json("/api/routes?from=Block%2034&to=Block%2034&mode=demo");
+  assert.equal(samePointRoute.status, 200);
+  assert.equal(samePointRoute.body.data.totalDistance, 0);
+  assert.equal((await json("/api/routes?from=Gate%201&to=Block%2034&mode=verified")).status, 404);
+  assert.equal((await json("/api/routes?from=missing-start-zzzz&to=Block%2034&mode=demo")).status, 404);
+  assert.equal((await json("/api/routes?from=Gate%201&to=missing-destination-zzzz&mode=demo")).status, 404);
+  assert.equal((await json("/api/routes?from=Gate%201&mode=demo")).status, 400);
   const fuzzyRoute = await json(`/api/routes?from=${encodeURIComponent("Gate 1")}&to=${encodeURIComponent("Blok 34")}&mode=demo`);
   assert.equal(fuzzyRoute.status, 200);
   results.push("Demo routing: Gate 1 to Block 34 and Block 1 to Block 38 return sample routes with mapped coordinates.");
@@ -104,12 +120,18 @@ try {
   const qr = await json("/api/qr/demo-block-34");
   assert.equal(qr.status, 200);
   assert.equal(qr.body.data.name, "Block 34");
+  assert.equal((await json("/api/qr/invalid-code-fixture")).status, 404);
   results.push("QR lookup: Block 34 code resolves to its destination.");
 
   const login = await json("/api/admin/login", { method: "POST", body: JSON.stringify({ username: process.env.ADMIN_USER, password: process.env.ADMIN_PASS }) });
   assert.equal(login.status, 200, "Admin credentials configured in .env.local must authenticate.");
   token = login.body.token;
   const auth = { authorization: `Bearer ${token}` };
+  const wrongRole = jwt.sign({ role: "visitor" }, process.env.JWT_SECRET, { expiresIn: "1h" });
+  assert.equal((await json("/api/edges", { headers: { authorization: `Bearer ${wrongRole}` } })).status, 401);
+  assert.equal((await json("/api/edges")).status, 401);
+  const expiredToken = jwt.sign({ role: "admin" }, process.env.JWT_SECRET, { expiresIn: "-1s" });
+  assert.equal((await json("/api/edges", { headers: { authorization: `Bearer ${expiredToken}` } })).status, 401);
   const adminLocations = await json("/api/locations?mode=all&limit=200", { headers: auth });
   assert.equal(adminLocations.status, 200);
   baselineLocationCount = adminLocations.body.data.length;
@@ -130,6 +152,16 @@ try {
   };
   const a = await createLoc("A");
   const b = await createLoc("B");
+  const disconnected = await json(`/api/routes?from=${a._id}&to=${b._id}&mode=demo`);
+  assert.equal(disconnected.status, 404, "Disconnected demonstration nodes must not get imaginary routes.");
+  let locationEdit = await json(`/api/locations/${a._id}`, { method: "PUT", headers: auth, body: JSON.stringify({ description: "temporary API verification edit" }) });
+  assert.equal(locationEdit.status, 200);
+  assert.equal(locationEdit.body.data.description, "temporary API verification edit");
+  locationEdit = await json(`/api/locations/${a._id}`, { method: "DELETE", headers: auth });
+  assert.equal(locationEdit.status, 200);
+  assert.equal((await json(`/api/locations/${a._id}`)).status, 404);
+  locationEdit = await json(`/api/locations/${a._id}`, { method: "PUT", headers: auth, body: JSON.stringify({ isActive: true }) });
+  assert.equal(locationEdit.status, 200);
   let edge = await json("/api/edges", { method: "POST", headers: auth, body: JSON.stringify({ from: a._id, to: b._id, distance: 42, geometry: [[75.7,31.25],[75.7004,31.2504]], verificationStatus: "sample", isSample: true, dataSource: "temporary API verification fixture" }) });
   assert.equal(edge.status, 201);
   tempEdgeId = edge.body.data._id;

@@ -9,6 +9,9 @@ export const GET = handle(async (req) => {
   await connectDB();
   const p = new URL(req.url).searchParams;
   const mode = p.get("mode") || "demo";
+  if (!["demo", "verified", "all"].includes(mode)) {
+    return Response.json({ error: "Invalid location visibility mode." }, { status: 400 });
+  }
   if (mode === "all" && !requireAdmin(req)) return unauthorized();
   const clauses = [];
   if (mode !== "all") clauses.push({ isActive: { $ne: false } });

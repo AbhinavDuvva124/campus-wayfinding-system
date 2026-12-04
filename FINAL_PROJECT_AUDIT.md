@@ -2,6 +2,13 @@
 
 Audit continued and completed: 2026-12-03
 
+## Follow-up Stabilization: 2026-12-04
+
+- Found a high-severity advisory affecting the locked Mongoose 9.12.1 release. Updated the lockfile to Mongoose 9.13.2 and its compatible MongoDB driver dependencies; the package manifest and application features are unchanged.
+- `npm audit` now reports zero vulnerabilities. `npm run lint`, `npm run build`, and `npm run verify:flows` pass with the updated lockfile.
+- The first database and flow checks failed with `EACCES` when the restricted execution environment attempted Atlas TCP connections. Retrying with network-enabled execution connected and pinged the existing `campus_wayfinding` database, and the full API flow check passed. This was an execution sandbox restriction, not an application or Atlas authentication defect.
+- No application files or features were removed. The only project change in this follow-up is `package-lock.json`; temporary flow fixtures were cleaned up by the verification script.
+
 ## Project Audit Summary
 
 - Project directory: `CampusWayfinding/Campus-Wayfinding-System`
